@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quadrat Sampling Tool — GEO 244 | Ecosynthra Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* ── TOKENS ─────────────────────────────────────────────── */
+  :root {
+    --laterite:   #8B3A1A;   /* red-brown earth */
+    --canopy:     #2D5016;   /* deep forest green */
+    --canopy-mid: #4A7C2F;   /* mid green */
+    --canopy-lt:  #7AB648;   /* light green accent */
+    --ochre:      #C17D2A;   /* dry-season ochre */
+    --ochre-lt:   #F0C060;   /* golden highlight */
+    --cream:      #F7F3EC;   /* field notebook */
+    --paper:      #FDFAF5;   /* slightly off-white */
+    --ink:        #1A1410;   /* near-black */
+    --ink-mid:    #4A3F35;   /* mid brown-ink */
+    --ink-light:  #8A7A6A;   /* light ink */
+    --rule:       #D8CFC4;   /* ruled line */
+    --grid-empty: #EEE9E2;
+    --grid-fill:  #7AB648;
+    --error:      #C0392B;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  /* ── TOP BAR ────────────────────────────────────────────── */
+  .topbar {
+    background: var(--canopy);
+    color: var(--cream);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 3px solid var(--canopy-lt);
+  }
+  .topbar-brand {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--canopy-lt);
+  }
+  .topbar-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: rgba(247,243,236,0.65);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .topbar-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    background: var(--laterite);
+    color: var(--cream);
+    padding: 4px 10px;
+    border-radius: 2px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* ── HERO ───────────────────────────────────────────────── */
+  .hero {
+    background: var(--canopy);
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.04) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.04) 40px);
+    padding: 2.5rem 2rem 2rem;
+    color: var(--cream);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    right: -40px; bottom: -40px;
+    width: 220px; height: 220px;
+    border: 2px solid rgba(122,182,72,0.2);
+    border-radius: 50%;
+  }
+  .hero-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--canopy-lt);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+  .hero-heading {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    line-height: 1.0;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #fff;
+    margin-bottom: 0.4rem;
+  }
+  .hero-heading span { color: var(--canopy-lt); }
+  .hero-sub {
+    font-size: 0.85rem;
+    color: rgba(247,243,236,0.7);
+    max-width: 480px;
+    line-height: 1.5;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ── QUADRAT VISUALISER (signature element) ─────────────── */
+  .quadrat-vis {
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .qv-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 18px);
+    grid-template-rows: repeat(5, 18px);
+    gap: 3px;
+  }
+  .qv-cell {
+    width: 18px; height: 18px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(122,182,72,0.25);
+    border-radius: 2px;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .qv-cell.lit {
+    background: var(--canopy-lt);
+    border-color: var(--canopy-lt);
+  }
+  .qv-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(247,243,236,0.45);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  .qv-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .qv-stat {
+    display: flex;
+    flex-direction: column;
+  }
+  .qv-stat-n {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--ochre-lt);
+    line-height: 1;
+  }
+  .qv-stat-l {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.58rem;
+    color: rgba(247,243,236,0.5);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── MAIN LAYOUT ─────────────────────────────────────────── */
+  .main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  /* ── SECTION LABELS ─────────────────────────────────────── */
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--canopy-mid);
+    border-left: 3px solid var(--canopy-lt);
+    padding-left: 0.6rem;
+    margin-bottom: 1rem;
+    margin-top: 2rem;
+  }
+
+  /* ── METADATA PANEL ─────────────────────────────────────── */
+  .meta-panel {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--laterite);
+    border-radius: 2px;
+    padding: 1.4rem 1.6rem;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .meta-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .meta-field label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-light);
+  }
+  .meta-field input, .meta-field select {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--ink);
+    background: var(--cream);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 7px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .meta-field input:focus, .meta-field select:focus {
+    border-color: var(--canopy-mid);
+    background: #fff;
+  }
+  .meta-field input::placeholder { color: var(--ink-light); opacity: 0.6; }
+
+  /* ── QUADRAT CONTROLS ───────────────────────────────────── */
+  .quadrat-controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .quadrat-tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+  .qtab {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    padding: 6px 14px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink-mid);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    position: relative;
+  }
+  .qtab:hover { background: var(--cream); border-color: var(--canopy-mid); }
+  .qtab.active {
+    background: var(--canopy);
+    border-color: var(--canopy);
+    color: var(--cream);
+  }
+  .qtab .qtab-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--canopy-lt);
+    border-radius: 50%;
+    margin-left: 5px;
+    vertical-align: middle;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .qtab.has-data .qtab-dot { opacity: 1; }
+
+  .btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 7px 16px;
+    border: none;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-add-q {
+    background: var(--ochre);
+    color: var(--cream);
+  }
+  .btn-add-q:hover { background: var(--laterite); }
+
+  .btn-export {
+    background: var(--canopy);
+    color: var(--cream);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    padding: 9px 20px;
+  }
+  .btn-export:hover { background: var(--canopy-mid); }
+  .btn-export svg { width: 14px; height: 14px; fill: currentColor; }
+
+  /* ── DATA TABLE ─────────────────────────────────────────── */
+  .table-wrapper {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+
+  thead tr {
+    background: var(--canopy);
+    color: var(--cream);
+  }
+  thead th {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 10px 10px;
+    text-align: left;
+    white-space: nowrap;
+    font-weight: 400;
+    border-right: 1px solid rgba(255,255,255,0.08);
+  }
+  thead th:last-child { border-right: none; }
+
+  tbody tr { border-bottom: 1px solid var(--rule); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #F2EDE4; }
+  tbody tr:nth-child(even) { background: var(--cream); }
+  tbody tr:nth-child(even):hover { background: #EDE8DF; }
+
+  tbody td {
+    padding: 4px 6px;
+    vertical-align: middle;
+    border-right: 1px solid var(--rule);
+  }
+  tbody td:last-child { border-right: none; }
+
+  .row-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--ink-light);
+    text-align: center;
+    width: 32px;
+    min-width: 32px;
+  }
+
+  td input, td select {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.82rem;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 4px 6px;
+    width: 100%;
+    outline: none;
+    transition: all 0.15s;
+    min-width: 70px;
+  }
+  td input:focus, td select:focus {
+    background: #fff;
+    border-color: var(--canopy-mid);
+    box-shadow: 0 0 0 2px rgba(74,124,47,0.12);
+  }
+  td input.species-input { min-width: 160px; font-style: italic; }
+  td input.num-input { min-width: 60px; text-align: right; font-family: 'Space Mono', monospace; font-size: 0.76rem; }
+  td select { min-width: 80px; cursor: pointer; }
+
+  .delete-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-light);
+    font-size: 1rem;
+    padding: 2px 6px;
+    border-radius: 2px;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  .delete-btn:hover { color: var(--error); background: #FEE; }
+
+  /* ── ADD ROW ───────────────────────────────────────────── */
+  .add-row-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--rule);
+    background: var(--cream);
+  }
+  .btn-add-row {
+    background: none;
+    border: 1px dashed var(--canopy-mid);
+    color: var(--canopy-mid);
+    font-size: 0.7rem;
+    padding: 5px 14px;
+  }
+  .btn-add-row:hover { background: var(--canopy); color: var(--cream); border-style: solid; }
+  .add-row-hint {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--ink-light);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* ── QUADRAT METADATA PER-QUADRAT ──────────────────────── */
+  .quadrat-meta-bar {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-bottom: none;
+    padding: 0.8rem 1rem;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    border-radius: 2px 2px 0 0;
+  }
+  .qmeta-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .qmeta-field label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-light);
+    white-space: nowrap;
+  }
+  .qmeta-field input {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--ink);
+    background: var(--cream);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 4px 8px;
+    outline: none;
+    width: 130px;
+  }
+  .qmeta-field input:focus { border-color: var(--canopy-mid); background: #fff; }
+  .qmeta-field input::placeholder { color: var(--ink-light); opacity: 0.5; }
+
+  /* ── SUMMARY PANEL ──────────────────────────────────────── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .summary-card {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--canopy-mid);
+    padding: 1rem 1.2rem;
+    border-radius: 2px;
+  }
+  .summary-card.accent-ochre { border-top-color: var(--ochre); }
+  .summary-card.accent-laterite { border-top-color: var(--laterite); }
+  .summary-card.accent-green { border-top-color: var(--canopy-lt); }
+  .sc-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-light);
+    margin-bottom: 0.3rem;
+  }
+  .sc-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: var(--canopy);
+    line-height: 1;
+  }
+  .sc-sub {
+    font-size: 0.7rem;
+    color: var(--ink-light);
+    margin-top: 4px;
+  }
+
+  /* ── MATRIX PREVIEW ────────────────────────────────────── */
+  .matrix-preview {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    overflow-x: auto;
+    margin-top: 1rem;
+  }
+  .matrix-preview table { font-size: 0.75rem; }
+  .matrix-preview thead th {
+    background: var(--canopy);
+    font-size: 0.58rem;
+    padding: 8px 10px;
+  }
+  .matrix-preview tbody td {
+    padding: 6px 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+  .matrix-preview .species-col {
+    text-align: left;
+    font-style: italic;
+    font-family: 'Space Grotesk', sans-serif;
+    white-space: nowrap;
+    padding-right: 16px;
+  }
+  .matrix-cell-1 { color: var(--canopy-mid); font-weight: 700; }
+  .matrix-cell-0 { color: var(--rule); }
+
+  /* ── EXPORT SECTION ─────────────────────────────────────── */
+  .export-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+    padding: 1.2rem 1.4rem;
+    background: var(--canopy);
+    border-radius: 2px;
+  }
+  .export-bar-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cream);
+    flex: 1;
+  }
+  .export-bar-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(247,243,236,0.55);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── NOTICE ─────────────────────────────────────────────── */
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background: rgba(193,125,42,0.12);
+    border-left: 3px solid var(--ochre);
+    padding: 0.8rem 1rem;
+    border-radius: 0 2px 2px 0;
+    margin-top: 0.8rem;
+  }
+  .notice-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+  .notice-text {
+    font-size: 0.78rem;
+    color: var(--ink-mid);
+    line-height: 1.5;
+  }
+  .notice-text strong { color: var(--laterite); }
+
+  /* ── TOAST ──────────────────────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--canopy);
+    color: var(--cream);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    padding: 10px 18px;
+    border-radius: 2px;
+    border-left: 4px solid var(--canopy-lt);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    z-index: 999;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 600px) {
+    .topbar { padding: 0 1rem; }
+    .hero { padding: 1.5rem 1rem; }
+    .main { padding: 1rem 1rem 3rem; }
+    .topbar-title { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <span class="topbar-brand">Ecosynthra Lab</span>
+  <span class="topbar-title">Quadrat Sampling Tool · GEO 244</span>
+  <span class="topbar-badge">Field Tool</span>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eyebrow">GEO 244 — Ecology of Natural Resources</div>
+  <h1 class="hero-heading">Quadrat<br><span>Sampling</span><br>Data Entry</h1>
+  <p class="hero-sub">Record species data across multiple quadrats. The tool builds your species-by-quadrat matrix live and exports a full Excel workbook when you're done.</p>
+  <div class="quadrat-vis">
+    <div>
+      <div class="qv-grid" id="heroGrid">
+        <!-- 25 cells injected by JS -->
+      </div>
+      <div class="qv-label">1 m × 1 m quadrat</div>
+    </div>
+    <div class="qv-stats">
+      <div class="qv-stat">
+        <span class="qv-stat-n" id="heroSpeciesCount">0</span>
+        <span class="qv-stat-l">Species recorded</span>
+      </div>
+      <div class="qv-stat">
+        <span class="qv-stat-n" id="heroQuadratCount">1</span>
+        <span class="qv-stat-l">Quadrats active</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- SESSION METADATA -->
+  <div class="section-label">Session Metadata</div>
+  <div class="meta-panel">
+    <div class="meta-grid">
+      <div class="meta-field">
+        <label>Matric Number</label>
+        <input type="text" id="metaMatric" placeholder="e.g. 2021/123456">
+      </div>
+      <div class="meta-field">
+        <label>Student Name</label>
+        <input type="text" id="metaName" placeholder="Full name">
+      </div>
+      <div class="meta-field">
+        <label>Field Date</label>
+        <input type="date" id="metaDate">
+      </div>
+      <div class="meta-field">
+        <label>Study Site</label>
+        <input type="text" id="metaSite" placeholder="e.g. UNIZIK South Campus">
+      </div>
+      <div class="meta-field">
+        <label>Vegetation Type</label>
+        <select id="metaVeg">
+          <option value="">— select —</option>
+          <option>Grassland / herb layer</option>
+          <option>Shrubland / thicket</option>
+          <option>Forest understorey</option>
+          <option>Forest overstorey</option>
+          <option>Farmland margin</option>
+          <option>Disturbed / riparian</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="meta-field">
+        <label>Quadrat Size (m²)</label>
+        <select id="metaQSize">
+          <option value="1">1 m × 1 m (1 m²)</option>
+          <option value="4">2 m × 2 m (4 m²)</option>
+          <option value="25">5 m × 5 m (25 m²)</option>
+          <option value="100">10 m × 10 m (100 m²)</option>
+        </select>
+      </div>
+      <div class="meta-field">
+        <label>Sampling Method</label>
+        <select id="metaMethod">
+          <option value="">— select —</option>
+          <option>Random</option>
+          <option>Systematic</option>
+          <option>Stratified random</option>
+          <option>Subjective / Relevé</option>
+        </select>
+      </div>
+      <div class="meta-field">
+        <label>Group / Practical No.</label>
+        <input type="text" id="metaGroup" placeholder="e.g. Group 3 — Practical 2">
+      </div>
+    </div>
+  </div>
+
+  <!-- QUADRAT ENTRY -->
+  <div class="section-label">Species Data Entry — Per Quadrat</div>
+
+  <div class="quadrat-controls">
+    <div class="quadrat-tabs" id="quadratTabs"></div>
+    <button class="btn btn-add-q" onclick="addQuadrat()">+ Add Quadrat</button>
+  </div>
+
+  <div id="quadratPanels"></div>
+
+  <!-- NOTICE -->
+  <div class="notice">
+    <span class="notice-icon">🌿</span>
+    <div class="notice-text">
+      <strong>Field tip:</strong> Record species exactly as identified — use italics convention in the name field (e.g. <em>Chromolaena odorata</em>). For unidentified species, enter <em>sp. indet. 1</em>, <em>sp. indet. 2</em>, etc. and resolve at the herbarium. DAFOR: D = Dominant, A = Abundant, F = Frequent, O = Occasional, R = Rare.
+    </div>
+  </div>
+
+  <!-- LIVE SUMMARY -->
+  <div class="section-label">Live Community Summary</div>
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="sc-label">Total Species (S)</div>
+      <div class="sc-value" id="sumS">0</div>
+      <div class="sc-sub">distinct taxa recorded</div>
+    </div>
+    <div class="summary-card accent-ochre">
+      <div class="sc-label">Total Quadrats</div>
+      <div class="sc-value" id="sumQ">0</div>
+      <div class="sc-sub">sampled so far</div>
+    </div>
+    <div class="summary-card accent-laterite">
+      <div class="sc-label">Total Individuals</div>
+      <div class="sc-value" id="sumN">0</div>
+      <div class="sc-sub">across all quadrats</div>
+    </div>
+    <div class="summary-card accent-green">
+      <div class="sc-label">Shannon H'</div>
+      <div class="sc-value" id="sumH">—</div>
+      <div class="sc-sub">diversity index</div>
+    </div>
+    <div class="summary-card">
+      <div class="sc-label">Evenness J'</div>
+      <div class="sc-value" id="sumJ">—</div>
+      <div class="sc-sub">H' / ln(S)</div>
+    </div>
+    <div class="summary-card accent-ochre">
+      <div class="sc-label">Most Frequent</div>
+      <div class="sc-value" style="font-size:1rem; font-family:'Space Grotesk'; font-style:italic;" id="sumTop">—</div>
+      <div class="sc-sub sc-top-freq" id="sumTopFreq"></div>
+    </div>
+  </div>
+
+  <!-- MATRIX PREVIEW -->
+  <div class="section-label">Species × Quadrat Matrix Preview</div>
+  <div class="matrix-preview" id="matrixPreview">
+    <table><thead><tr><th>No data entered yet</th></tr></thead></table>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="export-bar">
+    <div>
+      <div class="export-bar-label">Download Excel Workbook</div>
+      <div class="export-bar-sub">Includes raw data, matrix, frequency table &amp; diversity indices</div>
+    </div>
+    <button class="btn btn-export" onclick="exportExcel()">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM8.5 17l2-3-2-3h1.4l1.3 2.1 1.3-2.1H14l-2 3 2 3h-1.4L11.3 15 10 17H8.5z"/></svg>
+      Export to Excel
+    </button>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────
+let quadrats = [];
+let quadratMeta = [];
+let activeQ = 0;
+
+const DAFOR = ['', 'D', 'A', 'F', 'O', 'R'];
+const LIFE_FORMS = ['', 'Tree', 'Shrub', 'Herb', 'Grass', 'Sedge', 'Fern', 'Climber', 'Parasite', 'Epiphyte'];
+
+// ── INIT ─────────────────────────────────────────────────────
+window.onload = () => {
+  document.getElementById('metaDate').valueAsDate = new Date();
+  buildHeroGrid();
+  addQuadrat();
+};
+
+function buildHeroGrid() {
+  const g = document.getElementById('heroGrid');
+  for (let i = 0; i < 25; i++) {
+    const c = document.createElement('div');
+    c.className = 'qv-cell';
+    c.id = 'hcell-' + i;
+    g.appendChild(c);
+  }
+}
+
+function updateHeroGrid(filledCount) {
+  const total = 25;
+  const lit = Math.min(Math.round((filledCount / Math.max(filledCount, 1)) * total), total);
+  // light up cells proportional to species count, max 25
+  const toLight = Math.min(filledCount, 25);
+  for (let i = 0; i < 25; i++) {
+    document.getElementById('hcell-' + i).classList.toggle('lit', i < toLight);
+  }
+}
+
+// ── QUADRAT MANAGEMENT ────────────────────────────────────────
+function addQuadrat() {
+  const qIdx = quadrats.length;
+  quadrats.push([emptyRow()]);
+  quadratMeta.push({ gps_lat: '', gps_lng: '', time: '', notes: '' });
+  renderTabs();
+  setActiveTab(qIdx);
+  toast('Quadrat ' + (qIdx + 1) + ' added');
+}
+
+function emptyRow() {
+  return { species: '', family: '', lifeform: '', count: '', cover: '', dafor: '', notes: '' };
+}
+
+function renderTabs() {
+  const container = document.getElementById('quadratTabs');
+  container.innerHTML = '';
+  quadrats.forEach((q, i) => {
+    const hasData = q.some(r => r.species.trim() !== '');
+    const tab = document.createElement('button');
+    tab.className = 'qtab' + (i === activeQ ? ' active' : '') + (hasData ? ' has-data' : '');
+    tab.innerHTML = 'Q' + (i + 1) + '<span class="qtab-dot"></span>';
+    tab.onclick = () => setActiveTab(i);
+    container.appendChild(tab);
+  });
+  document.getElementById('heroQuadratCount').textContent = quadrats.length;
+}
+
+function setActiveTab(idx) {
+  activeQ = idx;
+  renderTabs();
+  renderActivePanel();
+}
+
+// ── PANEL RENDER ──────────────────────────────────────────────
+function renderActivePanel() {
+  const container = document.getElementById('quadratPanels');
+  container.innerHTML = '';
+
+  const meta = quadratMeta[activeQ];
+
+  // Per-quadrat metadata bar
+  const metaBar = document.createElement('div');
+  metaBar.className = 'quadrat-meta-bar';
+  metaBar.innerHTML = `
+    <div class="qmeta-field">
+      <label>GPS Lat</label>
+      <input type="text" placeholder="e.g. 6.2107" value="${meta.gps_lat}"
+        oninput="quadratMeta[${activeQ}].gps_lat=this.value">
+    </div>
+    <div class="qmeta-field">
+      <label>GPS Long</label>
+      <input type="text" placeholder="e.g. 7.0715" value="${meta.gps_lng}"
+        oninput="quadratMeta[${activeQ}].gps_lng=this.value">
+    </div>
+    <div class="qmeta-field">
+      <label>Time (HH:MM)</label>
+      <input type="time" value="${meta.time}"
+        oninput="quadratMeta[${activeQ}].time=this.value">
+    </div>
+    <div class="qmeta-field">
+      <label>Site notes</label>
+      <input type="text" placeholder="Brief disturbance note…" value="${meta.notes}"
+        oninput="quadratMeta[${activeQ}].notes=this.value" style="width:200px">
+    </div>
+  `;
+  container.appendChild(metaBar);
+
+  // Table wrapper
+  const wrapper = document.createElement('div');
+  wrapper.className = 'table-wrapper';
+
+  const table = document.createElement('table');
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th style="width:32px">#</th>
+        <th style="min-width:180px">Species Name</th>
+        <th style="min-width:110px">Family</th>
+        <th style="min-width:90px">Life Form</th>
+        <th style="min-width:70px">Count (n)</th>
+        <th style="min-width:70px">Cover (%)</th>
+        <th style="min-width:80px">DAFOR</th>
+        <th style="min-width:140px">Notes</th>
+        <th style="width:36px"></th>
+      </tr>
+    </thead>
+  `;
+
+  const tbody = document.createElement('tbody');
+  tbody.id = 'tbody-' + activeQ;
+  quadrats[activeQ].forEach((row, ri) => {
+    tbody.appendChild(buildRow(activeQ, ri, row));
+  });
+  table.appendChild(tbody);
+
+  // Add row bar
+  const addBar = document.createElement('div');
+  addBar.className = 'add-row-bar';
+  addBar.innerHTML = `
+    <button class="btn btn-add-row" onclick="addRow(${activeQ})">+ Add Species Row</button>
+    <span class="add-row-hint">Tab between fields · Enter to add row</span>
+  `;
+
+  wrapper.appendChild(table);
+  wrapper.appendChild(addBar);
+  container.appendChild(wrapper);
+}
+
+function buildRow(qIdx, rIdx, row) {
+  const tr = document.createElement('tr');
+  tr.id = `row-${qIdx}-${rIdx}`;
+
+  const daforOptions = DAFOR.map(d => `<option value="${d}" ${row.dafor===d?'selected':''}>${d}</option>`).join('');
+  const lfOptions = LIFE_FORMS.map(l => `<option value="${l}" ${row.lifeform===l?'selected':''}>${l}</option>`).join('');
+
+  tr.innerHTML = `
+    <td class="row-num">${rIdx + 1}</td>
+    <td><input type="text" class="species-input" placeholder="Genus species" value="${escHtml(row.species)}"
+      oninput="updateCell(${qIdx},${rIdx},'species',this.value)"
+      onkeydown="handleKey(event,${qIdx},${rIdx})"></td>
+    <td><input type="text" placeholder="e.g. Asteraceae" value="${escHtml(row.family)}"
+      oninput="updateCell(${qIdx},${rIdx},'family',this.value)"></td>
+    <td><select oninput="updateCell(${qIdx},${rIdx},'lifeform',this.value)">${lfOptions}</select></td>
+    <td><input type="number" class="num-input" placeholder="0" min="0" value="${row.count}"
+      oninput="updateCell(${qIdx},${rIdx},'count',this.value)"></td>
+    <td><input type="number" class="num-input" placeholder="0" min="0" max="100" value="${row.cover}"
+      oninput="updateCell(${qIdx},${rIdx},'cover',this.value)"></td>
+    <td><select oninput="updateCell(${qIdx},${rIdx},'dafor',this.value)">${daforOptions}</select></td>
+    <td><input type="text" placeholder="Field note…" value="${escHtml(row.notes)}"
+      oninput="updateCell(${qIdx},${rIdx},'notes',this.value)"></td>
+    <td><button class="delete-btn" onclick="deleteRow(${qIdx},${rIdx})" title="Delete row">×</button></td>
+  `;
+  return tr;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateCell(qIdx, rIdx, field, value) {
+  quadrats[qIdx][rIdx][field] = value;
+  refreshSummary();
+  renderTabs();
+}
+
+function handleKey(e, qIdx, rIdx) {
+  if (e.key === 'Enter') {
+    if (rIdx === quadrats[qIdx].length - 1) addRow(qIdx);
+    else {
+      const nextInput = document.querySelector(`#row-${qIdx}-${rIdx+1} .species-input`);
+      if (nextInput) nextInput.focus();
+    }
+  }
+}
+
+function addRow(qIdx) {
+  quadrats[qIdx].push(emptyRow());
+  renderActivePanel();
+  // focus last species input
+  setTimeout(() => {
+    const last = document.querySelector(`#tbody-${qIdx} tr:last-child .species-input`);
+    if (last) last.focus();
+  }, 0);
+  refreshSummary();
+}
+
+function deleteRow(qIdx, rIdx) {
+  if (quadrats[qIdx].length === 1) {
+    quadrats[qIdx][0] = emptyRow();
+    renderActivePanel();
+  } else {
+    quadrats[qIdx].splice(rIdx, 1);
+    renderActivePanel();
+  }
+  refreshSummary();
+  renderTabs();
+}
+
+// ── SUMMARY ───────────────────────────────────────────────────
+function refreshSummary() {
+  const allSpecies = new Set();
+  let totalN = 0;
+  const speciesCounts = {};
+
+  quadrats.forEach(q => {
+    q.forEach(row => {
+      const sp = row.species.trim();
+      if (!sp) return;
+      allSpecies.add(sp);
+      const n = parseInt(row.count) || 0;
+      totalN += n;
+      speciesCounts[sp] = (speciesCounts[sp] || 0) + n;
+    });
+  });
+
+  const S = allSpecies.size;
+  document.getElementById('sumS').textContent = S;
+  document.getElementById('sumQ').textContent = quadrats.length;
+  document.getElementById('sumN').textContent = totalN;
+  document.getElementById('heroSpeciesCount').textContent = S;
+
+  // Shannon H'
+  let H = 0;
+  if (totalN > 0 && S > 1) {
+    Object.values(speciesCounts).forEach(n => {
+      if (n > 0) { const p = n / totalN; H -= p * Math.log(p); }
+    });
+  }
+  const Hmax = S > 1 ? Math.log(S) : 0;
+  const J = Hmax > 0 ? H / Hmax : 0;
+
+  document.getElementById('sumH').textContent = S > 1 ? H.toFixed(3) : '—';
+  document.getElementById('sumJ').textContent = S > 1 ? J.toFixed(3) : '—';
+
+  // Most frequent
+  const freq = {};
+  quadrats.forEach(q => {
+    const seen = new Set();
+    q.forEach(row => { if (row.species.trim()) seen.add(row.species.trim()); });
+    seen.forEach(sp => { freq[sp] = (freq[sp] || 0) + 1; });
+  });
+  const topSp = Object.entries(freq).sort((a,b) => b[1]-a[1])[0];
+  if (topSp) {
+    document.getElementById('sumTop').textContent = topSp[0];
+    document.getElementById('sumTopFreq').textContent =
+      'freq. ' + ((topSp[1] / quadrats.length) * 100).toFixed(0) + '% of quadrats';
+  } else {
+    document.getElementById('sumTop').textContent = '—';
+    document.getElementById('sumTopFreq').textContent = '';
+  }
+
+  updateHeroGrid(S);
+  renderMatrix(allSpecies, freq);
+}
+
+// ── MATRIX PREVIEW ────────────────────────────────────────────
+function renderMatrix(allSpecies, freq) {
+  const container = document.getElementById('matrixPreview');
+  if (allSpecies.size === 0) {
+    container.innerHTML = '<table><thead><tr><th style="color:rgba(247,243,236,0.4)">No data entered yet</th></tr></thead></table>';
+    return;
+  }
+
+  const speciesList = Array.from(allSpecies).sort();
+  const qLabels = quadrats.map((_, i) => 'Q' + (i + 1));
+
+  let html = '<table><thead><tr>';
+  html += '<th style="text-align:left">Species</th>';
+  qLabels.forEach(q => { html += `<th>${q}</th>`; });
+  html += '<th>Freq (%)</th><th>Total n</th></tr></thead><tbody>';
+
+  speciesList.forEach((sp, ri) => {
+    html += `<tr><td class="species-col">${escHtml(sp)}</td>`;
+    let total = 0;
+    quadrats.forEach(q => {
+      const row = q.find(r => r.species.trim() === sp);
+      const n = row ? (parseInt(row.count) || 0) : 0;
+      const present = row && row.species.trim() === sp ? 1 : 0;
+      total += n;
+      const cls = present ? 'matrix-cell-1' : 'matrix-cell-0';
+      html += `<td class="${cls}">${present ? (n > 0 ? n : '✓') : '0'}</td>`;
+    });
+    const fPct = ((freq[sp] || 0) / quadrats.length * 100).toFixed(0);
+    html += `<td style="font-weight:700;color:var(--ochre)">${fPct}%</td>`;
+    html += `<td style="color:var(--canopy-mid)">${total}</td>`;
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+// ── EXPORT ────────────────────────────────────────────────────
+function exportExcel() {
+  const wb = XLSX.utils.book_new();
+
+  // ── Sheet 1: Session Info ──
+  const metaRows = [
+    ['GEO 244 — Ecology of Natural Resources | Quadrat Sampling Data'],
+    ['Generated by Ecosynthra Lab Field Tool', new Date().toLocaleString()],
+    [],
+    ['Student Name', document.getElementById('metaName').value],
+    ['Matric Number', document.getElementById('metaMatric').value],
+    ['Field Date', document.getElementById('metaDate').value],
+    ['Study Site', document.getElementById('metaSite').value],
+    ['Vegetation Type', document.getElementById('metaVeg').value],
+    ['Quadrat Size (m²)', document.getElementById('metaQSize').value],
+    ['Sampling Method', document.getElementById('metaMethod').value],
+    ['Group / Practical No.', document.getElementById('metaGroup').value],
+    [],
+    ['Total Quadrats', quadrats.length],
+    ['Total Species (S)', document.getElementById('sumS').textContent],
+    ['Total Individuals', document.getElementById('sumN').textContent],
+    ["Shannon H'", document.getElementById('sumH').textContent],
+    ["Evenness J'", document.getElementById('sumJ').textContent],
+  ];
+  const wsInfo = XLSX.utils.aoa_to_sheet(metaRows);
+  wsInfo['!cols'] = [{ wch: 30 }, { wch: 40 }];
+  XLSX.utils.book_append_sheet(wb, wsInfo, 'Session Info');
+
+  // ── Sheet 2: Raw Data ──
+  const rawHeader = ['Quadrat', 'GPS Lat', 'GPS Long', 'Time', 'Species Name', 'Family', 'Life Form', 'Count (n)', 'Cover (%)', 'DAFOR', 'Notes'];
+  const rawData = [rawHeader];
+  quadrats.forEach((q, qi) => {
+    const m = quadratMeta[qi];
+    q.forEach(row => {
+      if (!row.species.trim()) return;
+      rawData.push([
+        'Q' + (qi + 1),
+        m.gps_lat, m.gps_lng, m.time,
+        row.species, row.family, row.lifeform,
+        row.count === '' ? '' : Number(row.count),
+        row.cover === '' ? '' : Number(row.cover),
+        row.dafor, row.notes
+      ]);
+    });
+  });
+  const wsRaw = XLSX.utils.aoa_to_sheet(rawData);
+  wsRaw['!cols'] = [8,10,10,8,28,18,12,10,10,8,24].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, wsRaw, 'Raw Data');
+
+  // ── Sheet 3: Matrix (presence/absence) ──
+  const allSpeciesSet = new Set();
+  quadrats.forEach(q => q.forEach(r => { if (r.species.trim()) allSpeciesSet.add(r.species.trim()); }));
+  const speciesList = Array.from(allSpeciesSet).sort();
+  const qLabels = quadrats.map((_, i) => 'Q' + (i + 1));
+
+  const matHeader = ['Species', ...qLabels, 'Frequency (%)', 'Total Count'];
+  const matData = [matHeader];
+  speciesList.forEach(sp => {
+    const rowData = [sp];
+    let totalCount = 0, presenceCount = 0;
+    quadrats.forEach(q => {
+      const found = q.find(r => r.species.trim() === sp);
+      if (found) {
+        rowData.push(1);
+        presenceCount++;
+        totalCount += parseInt(found.count) || 0;
+      } else {
+        rowData.push(0);
+      }
+    });
+    rowData.push(((presenceCount / quadrats.length) * 100).toFixed(1));
+    rowData.push(totalCount);
+    matData.push(rowData);
+  });
+  const wsMat = XLSX.utils.aoa_to_sheet(matData);
+  wsMat['!cols'] = [{ wch: 30 }, ...qLabels.map(() => ({ wch: 8 })), { wch: 14 }, { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, wsMat, 'Presence-Absence Matrix');
+
+  // ── Sheet 4: Density Matrix ──
+  const densHeader = ['Species', ...qLabels, 'Total n', 'Density (n/m²)'];
+  const densData = [densHeader];
+  const qSize = parseFloat(document.getElementById('metaQSize').value) || 1;
+  speciesList.forEach(sp => {
+    const rowData = [sp];
+    let totalN = 0;
+    quadrats.forEach(q => {
+      const found = q.find(r => r.species.trim() === sp);
+      const n = found ? (parseInt(found.count) || 0) : 0;
+      rowData.push(n);
+      totalN += n;
+    });
+    rowData.push(totalN);
+    rowData.push((totalN / (quadrats.length * qSize)).toFixed(3));
+    densData.push(rowData);
+  });
+  const wsDens = XLSX.utils.aoa_to_sheet(densData);
+  wsDens['!cols'] = [{ wch: 30 }, ...qLabels.map(() => ({ wch: 8 })), { wch: 10 }, { wch: 14 }];
+  XLSX.utils.book_append_sheet(wb, wsDens, 'Density Matrix');
+
+  // ── Sheet 5: Frequency & IVI Table ──
+  const totalIndividuals = speciesList.reduce((sum, sp) => {
+    return sum + quadrats.reduce((s2, q) => {
+      const f = q.find(r => r.species.trim() === sp);
+      return s2 + (f ? parseInt(f.count) || 0 : 0);
+    }, 0);
+  }, 0);
+  const totalFreq = speciesList.reduce((sum, sp) => {
+    const pres = quadrats.filter(q => q.some(r => r.species.trim() === sp)).length;
+    return sum + ((pres / quadrats.length) * 100);
+  }, 0);
+  const totalCover = speciesList.reduce((sum, sp) => {
+    return sum + quadrats.reduce((s2, q) => {
+      const f = q.find(r => r.species.trim() === sp);
+      return s2 + (f ? parseFloat(f.cover) || 0 : 0);
+    }, 0);
+  }, 0);
+
+  const iviHeader = ['Species', 'Family', 'Life Form',
+    'Frequency (%)', 'Relative Frequency (%)',
+    'Total Count', 'Density (n/m²)', 'Relative Density (%)',
+    'Mean Cover (%)', 'Relative Cover (%)',
+    'IVI', 'DAFOR (modal)'];
+  const iviData = [iviHeader];
+
+  speciesList.forEach(sp => {
+    let presCount = 0, totalCount = 0, totalCov = 0;
+    let familyVal = '', lifeformVal = '';
+    const daforTally = {};
+    quadrats.forEach(q => {
+      const f = q.find(r => r.species.trim() === sp);
+      if (f) {
+        presCount++;
+        totalCount += parseInt(f.count) || 0;
+        totalCov += parseFloat(f.cover) || 0;
+        if (!familyVal && f.family) familyVal = f.family;
+        if (!lifeformVal && f.lifeform) lifeformVal = f.lifeform;
+        if (f.dafor) daforTally[f.dafor] = (daforTally[f.dafor] || 0) + 1;
+      }
+    });
+    const freq = (presCount / quadrats.length) * 100;
+    const relFreq = totalFreq > 0 ? (freq / totalFreq) * 100 : 0;
+    const density = totalCount / (quadrats.length * qSize);
+    const relDens = totalIndividuals > 0 ? (totalCount / totalIndividuals) * 100 : 0;
+    const meanCov = totalCov / quadrats.length;
+    const relCov = totalCover > 0 ? (totalCov / totalCover) * 100 : 0;
+    const ivi = relFreq + relDens + relCov;
+    const modalDafor = Object.entries(daforTally).sort((a,b)=>b[1]-a[1])[0];
+
+    iviData.push([
+      sp, familyVal, lifeformVal,
+      freq.toFixed(1), relFreq.toFixed(2),
+      totalCount, density.toFixed(3), relDens.toFixed(2),
+      meanCov.toFixed(1), relCov.toFixed(2),
+      ivi.toFixed(2),
+      modalDafor ? modalDafor[0] : ''
+    ]);
+  });
+
+  // Sort by IVI descending
+  const iviRows = iviData.slice(1).sort((a,b) => parseFloat(b[10]) - parseFloat(a[10]));
+  const wsIVI = XLSX.utils.aoa_to_sheet([iviHeader, ...iviRows]);
+  wsIVI['!cols'] = [30,16,12,12,16,12,14,16,12,14,8,12].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, wsIVI, 'Frequency & IVI');
+
+  // ── Sheet 6: Diversity Indices ──
+  let H = 0;
+  if (totalIndividuals > 0 && speciesList.length > 1) {
+    speciesList.forEach(sp => {
+      const n = quadrats.reduce((s, q) => {
+        const f = q.find(r => r.species.trim() === sp);
+        return s + (f ? parseInt(f.count) || 0 : 0);
+      }, 0);
+      if (n > 0) { const p = n / totalIndividuals; H -= p * Math.log(p); }
+    });
+  }
+  const S = speciesList.length;
+  const Hmax = S > 1 ? Math.log(S) : 0;
+  const J = Hmax > 0 ? H / Hmax : 0;
+
+  const divData = [
+    ['Diversity Index', 'Value', 'Notes'],
+    ['Species Richness (S)', S, 'Total distinct taxa recorded'],
+    ['Total Individuals (N)', totalIndividuals, 'Sum of all counts'],
+    ["Shannon-Wiener H'", S > 1 ? H.toFixed(4) : 'N/A', 'H = −Σ(pi × ln pi)'],
+    ["H' max", S > 1 ? Hmax.toFixed(4) : 'N/A', 'ln(S)'],
+    ["Pielou Evenness J'", S > 1 ? J.toFixed(4) : 'N/A', "J' = H' / H'max"],
+    [],
+    ['Raunkiaer Frequency Analysis'],
+    ['Class A (0–20%)', '', 'Count species in this frequency band from IVI sheet'],
+    ['Class B (21–40%)', '', ''],
+    ['Class C (41–60%)', '', ''],
+    ['Class D (61–80%)', '', ''],
+    ['Class E (81–100%)', '', ''],
+  ];
+  const wsDiv = XLSX.utils.aoa_to_sheet(divData);
+  wsDiv['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 44 }];
+  XLSX.utils.book_append_sheet(wb, wsDiv, 'Diversity Indices');
+
+  // ── Write file ──
+  const studentName = document.getElementById('metaName').value.replace(/\s+/g,'_') || 'Student';
+  const siteLabel = document.getElementById('metaSite').value.replace(/\s+/g,'_') || 'Site';
+  const dateVal = document.getElementById('metaDate').value || 'date';
+  const filename = `GEO244_Quadrat_${studentName}_${siteLabel}_${dateVal}.xlsx`;
+
+  XLSX.writeFile(wb, filename);
+  toast('Excel workbook downloaded — ' + filename);
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
